@@ -26,28 +26,45 @@ the same instruction explicitly).
 
 ## Quick start
 
+This is genuinely a one-command setup — unzip/copy this folder anywhere with
+Docker installed and run:
+
 ```bash
-# 1. Generate the self-signed TLS cert (only needed once, or if nginx/certs/ is empty)
-./scripts/gen-cert.sh
-
-# 2. Bring the whole stack up
-docker compose up -d
-
-# 3. Bootstrap Gitea's admin user + create the "2402893-webapp" repo
-./scripts/setup-gitea.sh
-
-# 4. Bootstrap SonarQube's admin password + mint a scanner token
-#    (Community Edition forces a first-login password change; there is no
-#    env var for it, so this must go through the Web API)
-./scripts/setup-sonar.sh
-
-# 5. Run the tests + a SonarQube scan
-./scripts/run-sonar-scan.sh
+sudo docker-compose up -d      # or: docker compose up -d
 ```
+
+That single command brings up the app/db/nginx stack **and** bootstraps
+everything else automatically via a handful of one-shot init services (they
+run once, do their job, then exit — `docker compose ps -a` will show them as
+`Exited (0)`, that's expected, not a failure):
+
+- `gitea-admin-init` — creates the Gitea admin account (Q3)
+- `gitea-push` — creates the `2402893-webapp` repo in Gitea and pushes this
+  project's actual commit history into it (Q5l)
+- `sonar-init` — sets the required SonarQube admin password and mints a
+  scanner token (Q7; Community Edition has no env var for this, so it goes
+  through the Web API)
+- `test-coverage` — runs the pytest suite with coverage
+- `sonar-scan` — runs the SonarQube scan once the above two are done (Q8/Q9)
+
+The self-signed TLS cert (`nginx/certs/`) is already generated and committed
+— nothing to run for that. (`scripts/gen-cert.sh` still exists if you ever
+need to regenerate it.)
+
+First boot takes a few minutes (pulling images, SonarQube warming up, the
+99,840-row password list loading into Postgres). Everything is idempotent:
+running `docker compose up -d` again on an already-bootstrapped stack is a
+no-op for the init services — they only re-run against a fresh/empty volume
+(e.g. after `docker compose down -v`).
 
 Visit **https://127.0.0.1/** — your browser will warn about the
 self-signed certificate ("Your connection is not private" / NET::ERR_CERT_AUTHORITY_INVALID).
 This is expected for a self-signed cert; click "Advanced" → "Proceed" once.
+
+The standalone scripts (`scripts/setup-gitea.sh`, `scripts/setup-sonar.sh`,
+`scripts/run-sonar-scan.sh`) still work too and are handy for re-running a
+scan on demand after making further code changes, without tearing down the
+whole stack.
 
 ## App behaviour (Q4)
 

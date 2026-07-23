@@ -1,0 +1,8 @@
+# These scripts and config files run inside Linux containers (bind-mounted
+# from the host). Force LF endings regardless of the checking-out machine's
+# core.autocrlf setting, or Windows checkouts would break them with CRLF.
+*.sh text eol=lf
+docker-compose*.yml text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
+db/init/* text eol=lf

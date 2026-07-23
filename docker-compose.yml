@@ -13,6 +13,7 @@ services:
 
   app:
     build: ./app
+    image: 2402893-app:latest
     environment:
       POSTGRES_HOST: db
       POSTGRES_DB: ${POSTGRES_DB}
@@ -38,6 +39,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 120s
     restart: unless-stopped
 
   gitea:
@@ -54,7 +56,48 @@ services:
     ports:
       - "3001:3000"
       - "2222:22"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     restart: unless-stopped
+
+  # One-shot: creates the Gitea admin user (Q3) directly against the shared
+  # data volume. Runs once per fresh volume; a no-op on subsequent `up`s.
+  gitea-admin-init:
+    image: gitea/gitea:latest
+    user: "1000:1000"
+    entrypoint: ["/bin/sh", "/scripts/gitea-admin-init.sh"]
+    environment:
+      GITEA_ADMIN_USER: ${GITEA_ADMIN_USER}
+      GITEA_ADMIN_PASSWORD: ${GITEA_ADMIN_PASSWORD}
+      GITEA_ADMIN_EMAIL: ${GITEA_ADMIN_EMAIL}
+    volumes:
+      - gitea-data:/data
+      - ./scripts/bootstrap/gitea-admin-init.sh:/scripts/gitea-admin-init.sh:ro
+    depends_on:
+      gitea:
+        condition: service_healthy
+    restart: "no"
+
+  # One-shot: creates the "2402893-webapp" repo and pushes the project's own
+  # commit history into it (Q5l). Reads straight from the bind-mounted repo,
+  # so it reproduces identically on any machine this folder is copied to.
+  gitea-push:
+    image: alpine:3.20
+    user: root
+    entrypoint: ["/bin/sh", "/scripts/gitea-push.sh"]
+    environment:
+      GITEA_ADMIN_USER: ${GITEA_ADMIN_USER}
+      GITEA_ADMIN_PASSWORD: ${GITEA_ADMIN_PASSWORD}
+    volumes:
+      - .:/workspace
+      - ./scripts/bootstrap/gitea-push.sh:/scripts/gitea-push.sh:ro
+    depends_on:
+      gitea-admin-init:
+        condition: service_completed_successfully
+    restart: "no"
 
   sonarqube:
     image: sonarqube:community
@@ -67,6 +110,60 @@ services:
     ports:
       - "9000:9000"
     restart: unless-stopped
+
+  # One-shot: sets the required SonarQube admin password (Q7) and mints a
+  # scanner token into .sonar-token.json for the sonar-scan step.
+  sonar-init:
+    image: curlimages/curl:8.10.1
+    user: root
+    entrypoint: ["/bin/sh", "/scripts/sonar-init.sh"]
+    environment:
+      SONARQUBE_ADMIN_PASSWORD: ${SONARQUBE_ADMIN_PASSWORD}
+    volumes:
+      - .:/workspace
+      - ./scripts/bootstrap/sonar-init.sh:/scripts/sonar-init.sh:ro
+    depends_on:
+      - sonarqube
+    restart: "no"
+
+  # One-shot: runs the test suite with coverage (Q8 groundwork).
+  test-coverage:
+    image: 2402893-app:latest
+    user: root
+    working_dir: /workspace
+    entrypoint: ["/bin/sh", "/workspace/scripts/bootstrap/test-coverage.sh"]
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      FLASK_SECRET_KEY: sonar-scan-secret
+      SESSION_COOKIE_SECURE: "false"
+      COVERAGE_FILE: /tmp/.coverage
+    volumes:
+      - .:/workspace
+    depends_on:
+      app:
+        condition: service_started
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # One-shot: runs the SonarQube scan (Q8/Q9) once SonarQube is bootstrapped
+  # and coverage has been generated.
+  sonar-scan:
+    image: sonarsource/sonar-scanner-cli:latest
+    user: root
+    working_dir: /usr/src
+    entrypoint: ["/bin/sh", "/usr/src/scripts/bootstrap/sonar-scan.sh"]
+    volumes:
+      - .:/usr/src
+    depends_on:
+      sonar-init:
+        condition: service_completed_successfully
+      test-coverage:
+        condition: service_completed_successfully
+    restart: "no"
 
 volumes:
   db-data:
