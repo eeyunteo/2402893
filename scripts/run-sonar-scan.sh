@@ -10,7 +10,7 @@ fi
 
 NETWORK=$(docker compose ps -q sonarqube | xargs docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}')
 
-docker run --rm --network "$NETWORK" \
+MSYS_NO_PATHCONV=1 docker run --rm --network "$NETWORK" \
   -v "$(pwd):/usr/src" \
   -w /usr/src \
   sonarsource/sonar-scanner-cli \

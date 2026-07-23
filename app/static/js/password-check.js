@@ -4,14 +4,14 @@
 (function () {
   "use strict";
 
-  var MIN_LENGTH = 8;
-  var MAX_LENGTH = 64;
-  var DEBOUNCE_MS = 400;
+  const MIN_LENGTH = 8;
+  const MAX_LENGTH = 64;
+  const DEBOUNCE_MS = 400;
 
-  var form = document.getElementById("signup-form");
-  var passwordInput = document.getElementById("password");
-  var feedback = document.getElementById("password-feedback");
-  var debounceTimer = null;
+  const form = document.getElementById("signup-form");
+  const passwordInput = document.getElementById("password");
+  const feedback = document.getElementById("password-feedback");
+  let debounceTimer = null;
 
   if (!form || !passwordInput || !feedback) {
     return;
@@ -54,13 +54,13 @@
   }
 
   passwordInput.addEventListener("input", function () {
-    var password = passwordInput.value;
+    const password = passwordInput.value;
 
     if (debounceTimer) {
       clearTimeout(debounceTimer);
     }
 
-    var lengthError = checkLength(password);
+    const lengthError = checkLength(password);
     if (lengthError) {
       setFeedback(lengthError, false);
       return;
@@ -72,7 +72,7 @@
   });
 
   form.addEventListener("submit", function (event) {
-    var lengthError = checkLength(passwordInput.value);
+    const lengthError = checkLength(passwordInput.value);
     if (lengthError) {
       event.preventDefault();
       setFeedback(lengthError, false);

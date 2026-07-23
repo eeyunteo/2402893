@@ -1,7 +1,8 @@
 import os
-import secrets
 
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
+from flask_wtf import CSRFProtect
+from flask_wtf.csrf import CSRFError
 
 from db import get_connection, log_created_user
 from password_policy import validate_password
@@ -16,28 +17,25 @@ app.config.update(
     SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "true").lower() == "true",
 )
 
-
-def get_csrf_token():
-    if "csrf_token" not in session:
-        session["csrf_token"] = secrets.token_urlsafe(32)
-    return session["csrf_token"]
+csrf = CSRFProtect(app)
 
 
-def csrf_valid(submitted_token):
-    expected = session.get("csrf_token")
-    return bool(expected) and bool(submitted_token) and secrets.compare_digest(expected, submitted_token)
+@app.errorhandler(CSRFError)
+def handle_csrf_error(_error):
+    session["error"] = "Invalid submission. Please try again."
+    return redirect(url_for("home"))
 
 
-@app.route("/")
+@app.route("/", methods=["GET"])
 def home():
     error = session.pop("error", None)
-    return render_template("home.html", csrf_token=get_csrf_token(), error=error)
+    return render_template("home.html", error=error)
 
 
-@app.route("/signup")
+@app.route("/signup", methods=["GET"])
 def signup_form():
     error = session.pop("error", None)
-    return render_template("signup.html", csrf_token=get_csrf_token(), error=error)
+    return render_template("signup.html", error=error)
 
 
 @app.route("/signup", methods=["POST"])
@@ -45,7 +43,7 @@ def signup_submit():
     username = request.form.get("username", "").strip()
     password = request.form.get("password", "")
 
-    if not csrf_valid(request.form.get("csrf_token")) or not username:
+    if not username:
         session["error"] = "Invalid submission. Please try again."
         return redirect(url_for("home"))
 
@@ -68,7 +66,7 @@ def login_submit():
     username = request.form.get("username", "").strip()
     password = request.form.get("password", "")
 
-    if not csrf_valid(request.form.get("csrf_token")) or not username:
+    if not username:
         session["error"] = "Invalid submission. Please try again."
         return redirect(url_for("home"))
 
@@ -85,13 +83,14 @@ def login_submit():
     return render_template("welcome.html", username=username, password=None)
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["GET"])
 def logout():
     session.clear()
     return redirect(url_for("home"))
 
 
 @app.route("/api/check-password", methods=["POST"])
+@csrf.exempt  # read-only lookup, no state change: nothing for CSRF to protect
 def api_check_password():
     data = request.get_json(silent=True) or {}
     password = data.get("password", "")
@@ -103,7 +102,3 @@ def api_check_password():
         conn.close()
 
     return jsonify({"valid": ok, "message": message})
-
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)

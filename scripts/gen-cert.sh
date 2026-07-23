@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 mkdir -p nginx/certs
 
-docker run --rm -v "$(pwd)/nginx/certs:/certs" alpine/openssl req \
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd)/nginx/certs:/certs" alpine/openssl req \
   -x509 -newkey rsa:2048 -nodes -days 365 \
   -keyout /certs/server.key -out /certs/server.crt \
   -subj "/CN=127.0.0.1" \
