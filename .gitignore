@@ -10,3 +10,5 @@ node_modules/
 scanner-report/
 .sonar-token.json
 .scannerwork/
+app/coverage.xml
+app/.coverage

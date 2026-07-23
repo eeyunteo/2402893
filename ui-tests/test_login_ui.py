@@ -22,9 +22,10 @@ def run():
         assert page.locator('button[type="submit"]').count() == 1
 
         # Signing up with a common password stays on the home page with an error.
+        # "123456789" is 9 chars (clears the length check) and is in the NCSC list.
         page.goto(BASE_URL + "/signup")
         page.fill('input[name="username"]', "ui_test_common")
-        page.fill('input[name="password"]', "123456")
+        page.fill('input[name="password"]', "123456789")
         page.click('button[type="submit"]')
         page.wait_for_url(BASE_URL + "/")
         assert "too common" in page.content().lower()

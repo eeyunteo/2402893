@@ -2,6 +2,7 @@ import re
 import secrets
 
 CSRF_RE = re.compile(r'name="csrf_token" value="([^"]+)"')
+COMMON_PASSWORD = "123456789"  # 9 chars: long enough to skip the length check, present in the NCSC list
 
 
 def get_csrf(client, path):
@@ -36,7 +37,7 @@ def test_signup_with_common_password_stays_home(client, db_conn):
     token = get_csrf(client, "/signup")
     response = client.post(
         "/signup",
-        data={"username": "pytest_common", "password": "123456", "csrf_token": token},
+        data={"username": "pytest_common", "password": COMMON_PASSWORD, "csrf_token": token},
     )
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/")
@@ -51,6 +52,26 @@ def test_signup_with_short_password_stays_home(client):
     response = client.post(
         "/signup",
         data={"username": "pytest_short", "password": "abc1", "csrf_token": token},
+    )
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/")
+
+
+def test_signup_with_too_long_password_stays_home(client):
+    token = get_csrf(client, "/signup")
+    response = client.post(
+        "/signup",
+        data={"username": "pytest_long", "password": "a" * 65, "csrf_token": token},
+    )
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/")
+
+
+def test_signup_with_empty_username_stays_home(client):
+    token = get_csrf(client, "/signup")
+    response = client.post(
+        "/signup",
+        data={"username": "  ", "password": unique_password(), "csrf_token": token},
     )
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/")
@@ -78,8 +99,35 @@ def test_login_with_common_password_rejected(client):
     token = get_csrf(client, "/")
     response = client.post(
         "/login",
-        data={"username": "pytest_login", "password": "123456", "csrf_token": token},
+        data={"username": "pytest_login", "password": COMMON_PASSWORD, "csrf_token": token},
     )
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/")
+
+
+def test_login_with_empty_username_stays_home(client):
+    token = get_csrf(client, "/")
+    response = client.post(
+        "/login",
+        data={"username": "", "password": unique_password(), "csrf_token": token},
+    )
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/")
+
+
+def test_login_with_valid_password_succeeds(client):
+    token = get_csrf(client, "/")
+    response = client.post(
+        "/login",
+        data={"username": "pytest_login_ok", "password": unique_password(), "csrf_token": token},
+    )
+    body = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "pytest_login_ok" in body
+
+
+def test_logout_clears_session_and_redirects_home(client):
+    response = client.get("/logout")
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/")
 
@@ -97,7 +145,7 @@ def test_api_check_password_flags_common_password(client):
     token = get_csrf(client, "/signup")
     response = client.post(
         "/api/check-password",
-        json={"password": "123456"},
+        json={"password": COMMON_PASSWORD},
         headers={"X-CSRFToken": token},
     )
     assert response.status_code == 200
