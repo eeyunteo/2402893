@@ -46,6 +46,10 @@
         return response.json();
       })
       .then(function (result) {
+        // Not a secret comparison: just checking the field hasn't changed
+        // since this debounced request was sent (both values already live
+        // in the browser).
+        // eslint-disable-next-line security/detect-possible-timing-attacks
         if (passwordInput.value !== password) {
           return; // stale response, input changed since the request was sent
         }

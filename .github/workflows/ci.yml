@@ -36,6 +36,8 @@ jobs:
           PGPASSWORD: appdb_2402893_pw
         run: |
           psql -h localhost -U appuser -d appdb -f db/init/01-schema.sql
+          psql -h localhost -U appuser -d appdb -v ON_ERROR_STOP=1 \
+            -c "\copy common_passwords(password) FROM 'db/init/100k-most-used-passwords-NCSC.txt'"
 
       - name: Run integration tests
         env:
