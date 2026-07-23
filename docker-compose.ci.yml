@@ -1,0 +1,10 @@
+# Override used only by the ui-tests-http CI job: exposes the Flask app
+# directly over plain HTTP (bypassing nginx/TLS) and disables the Secure
+# cookie flag, since the job talks to the app over http per the Q5 spec.
+services:
+  app:
+    ports:
+      - "5000:5000"
+    environment:
+      SESSION_COOKIE_SECURE: "false"
+    command: ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "app:app"]

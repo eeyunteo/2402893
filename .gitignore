@@ -1,0 +1,12 @@
+nginx/certs/*.key
+nginx/certs/*.pem
+nginx/certs/*.crt
+__pycache__/
+*.pyc
+.pytest_cache/
+db/init/100k-most-used-passwords-NCSC.txt.tmp
+node_modules/
+.sonar/
+scanner-report/
+.sonar-token.json
+.scannerwork/
