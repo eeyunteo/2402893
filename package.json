@@ -1,0 +1,13 @@
+{
+  "name": "2402893-webapp-lint",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Dev-only ESLint security scanning for app/static/js (Q6 of coursework 2402893).",
+  "scripts": {
+    "lint:security": "eslint app/static/js"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "eslint-plugin-security": "^3.0.1"
+  }
+}
