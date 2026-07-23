@@ -94,12 +94,22 @@ def test_signup_rejected_without_csrf_token(client):
 
 
 def test_api_check_password_flags_common_password(client):
-    response = client.post("/api/check-password", json={"password": "123456"})
+    token = get_csrf(client, "/signup")
+    response = client.post(
+        "/api/check-password",
+        json={"password": "123456"},
+        headers={"X-CSRFToken": token},
+    )
     assert response.status_code == 200
     assert response.get_json()["valid"] is False
 
 
 def test_api_check_password_accepts_strong_password(client):
-    response = client.post("/api/check-password", json={"password": unique_password()})
+    token = get_csrf(client, "/signup")
+    response = client.post(
+        "/api/check-password",
+        json={"password": unique_password()},
+        headers={"X-CSRFToken": token},
+    )
     assert response.status_code == 200
     assert response.get_json()["valid"] is True

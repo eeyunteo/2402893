@@ -33,9 +33,13 @@
   }
 
   function checkCommonPassword(password) {
+    const csrfInput = form.querySelector('input[name="csrf_token"]');
     fetch("/api/check-password", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfInput ? csrfInput.value : "",
+      },
       body: JSON.stringify({ password: password }),
     })
       .then(function (response) {
