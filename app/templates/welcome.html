@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>2402893 - Welcome</title>
+</head>
+<body>
+    <h1>Welcome, {{ username }}</h1>
+
+    {% if password is not none %}
+        <p>Your password: {{ password }}</p>
+    {% endif %}
+
+    <form action="{{ url_for('logout') }}" method="get">
+        <button type="submit">Logout</button>
+    </form>
+</body>
+</html>
